@@ -1,14 +1,14 @@
 <div align="center">
 
-# ◈ ANTIFITNA
+# CÉDRIC contre ISSA
 
-### Le tableau de bord de votre rivalité.
+### antifitna — l’affiche de votre rivalité.
 
-**Suivre les parties. Comparer les scores. Garder une trace des excuses.**
+**Duels, défis, records coop, saisons et trophées. Avec le chambrage qui va avec.**
 
-`100 % STATIQUE` · `SANS COMPTE` · `SANS SERVEUR` · `COMPATIBLE GITHUB PAGES`
+`100 % STATIQUE` · `SANS COMPTE` · `GITHUB PAGES` · `SUPABASE EN OPTION`
 
-**[Jouer en ligne →](https://feuille2cedric.github.io/antifitna/)**
+**[Ouvrir l’app →](https://feuille2cedric.github.io/antifitna/)**
 
 </div>
 
@@ -16,63 +16,64 @@
 
 ## Le concept
 
-**antifitna** est un petit QG pour les parties web jouées entre amis. Le nom est un clin d’œil au palindrome : l’interface reprend cette idée de symétrie entre deux joueurs, deux scores et deux issues possibles — win ou loss.
+antifitna sert à garder les comptes entre deux potes, **Cédric** et **Issa**, sur des jeux web ou n’importe quel autre jeu. Chaque jeu a sa fiche et son type :
 
-Le dashboard rassemble :
+| Type | Comment ça marche |
+| --- | --- |
+| **Duel · score** | Chacun a un score, le meilleur gagne (plus haut, plus bas ou chrono selon le jeu). Nul possible. |
+| **Duel · victoire / défaite** | On note seulement qui a gagné, ou nul (échecs, jeux de combat…). |
+| **Duel · manches** | Score en manches gagnées (2–1), avec un format BO1 à BO7 ou libre. |
+| **Coop** | Vous jouez ensemble : on note le score du duo et l’app garde le record commun. |
+| **Défi solo** | L’un pose un score à battre avec une deadline, l’autre poste ses tentatives. Défi réussi dès qu’une tentative bat la cible, raté si la deadline passe. |
 
-- le nombre de parties jouées et le taux de victoire ;
-- la forme récente sur les sept derniers jours ;
-- le classement général entre joueurs ;
-- les meilleurs scores par jeu ;
-- l’historique des dernières parties ;
-- un formulaire pour ajouter rapidement un match.
+Et autour :
 
-Les deux personnages sont fixes : **Cédric** et **Issa**. Il ne s’agit pas de deux comptes ni d’un système de connexion. Quand vous ajoutez une partie, vous saisissez librement le nom du jeu et choisissez simplement le gagnant.
+- **ELO** global et par jeu, calculé sur les duels (K = 32, départ à 1000) ;
+- **saisons de 3 mois** (hiver, printemps, été, automne) : ELO et bilan repartent à zéro, les records et trophées restent à vie ;
+- **trophées** : premier sang, rouleau compresseur, remontada, fanny, recordman, chasseur de prime, bourreau, champion de saison ;
+- **stats** : séries en cours et meilleures séries, forme récente, courbe ELO, progression des records ;
+- **chambrage** : commentaire ou excuse sur chaque entrée, plus des phrases salées générées automatiquement ;
+- **fil d’activité** avec un badge « nouveau depuis ta dernière visite » ;
+- tout se **modifie** et se **supprime** depuis l’historique.
 
-## Lancer le site
+## Partager les scores (Supabase)
 
-La version publiée est disponible sur **https://feuille2cedric.github.io/antifitna/**.
+Sans configuration, les données restent dans le navigateur (localStorage). Pour que vous voyiez tous les deux les mêmes scores, en temps réel :
 
-Ouvre [`dist/index.html`](./dist/index.html) dans un navigateur récent. Aucune installation n’est nécessaire.
+1. Crée un projet gratuit sur [supabase.com](https://supabase.com).
+2. Dans **SQL Editor**, colle le contenu de [`supabase/schema.sql`](./supabase/schema.sql) et lance-le.
+3. Dans **Project Settings → API**, copie la **Project URL** et la clé **anon public**.
+4. Colle-les dans [`dist/config.js`](./dist/config.js), puis commit et push.
 
-Pour le servir en local :
+Si des données locales existent déjà dans un navigateur, l’app propose de les envoyer vers Supabase.
+
+> Accès volontairement ouvert : il n’y a ni compte ni code. Toute personne qui a l’adresse du site peut lire, ajouter, modifier ou supprimer des entrées.
+
+## Lancer en local
 
 ```bash
-python -m http.server 8000 --directory dist
+python -m http.server 8080 --directory dist
 ```
 
-Puis ouvre <http://localhost:8000>.
+Puis ouvre <http://localhost:8080>.
 
-## Données et confidentialité
+## Déploiement
 
-Le projet n’utilise aucun backend. Les parties ajoutées sont sauvegardées dans le `localStorage` du navigateur. Elles restent donc propres à chaque navigateur et à chaque appareil.
-
-## Déployer sur GitHub Pages
-
-Le workflow [`pages.yml`](./.github/workflows/pages.yml) publie automatiquement le dossier `dist` après chaque push sur `main`.
-
-1. Crée un dépôt public nommé `antifitna` sur GitHub.
-2. Depuis ce dossier, ajoute le dépôt distant :
-
-   ```bash
-   git remote add origin https://github.com/TON-COMPTE/antifitna.git
-   git push -u origin main
-   ```
-
-3. Dans **Settings → Pages**, choisis **GitHub Actions**.
-4. Le site sera ensuite disponible à `https://TON-COMPTE.github.io/antifitna/`.
+Le workflow [`pages.yml`](./.github/workflows/pages.yml) publie le dossier `dist` sur GitHub Pages à chaque push sur `main`.
 
 ## Structure
 
 ```text
 .
 ├── .github/workflows/pages.yml  # Publication GitHub Pages
-├── .openai/hosting.json         # Métadonnées d’hébergement
-├── dist/index.html              # Interface, styles et logique du dashboard
-└── README.md                    # Documentation
+├── dist/
+│   ├── index.html               # Squelette de l’app
+│   ├── styles.css               # Style « affiche de combat »
+│   ├── app.js                   # Données, ELO, défis, saisons, chambrage
+│   └── config.js                # Clés Supabase (facultatif)
+├── supabase/schema.sql          # Table + règles d’accès + temps réel
+└── README.md
 ```
-
-Le CSS et le JavaScript sont regroupés dans `dist/index.html` pour garder une version sans build ni dépendances. Ils pourront être séparés en `styles.css` et `app.js` si le projet grossit.
 
 ---
 

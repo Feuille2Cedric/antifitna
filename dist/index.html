@@ -2,48 +2,53 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#09090e" />
-  <title>antifitna — Cédric × Issa</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F2EDE4" />
+  <title>antifitna — Cédric contre Issa</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23141414'/%3E%3Crect x='0' y='0' width='32' height='64' fill='%23D7261E'/%3E%3Crect x='32' y='0' width='32' height='64' fill='%231E4FD7'/%3E%3Ctext x='32' y='43' font-size='28' font-family='Arial Black,Arial' font-weight='900' text-anchor='middle' fill='%23F2EDE4'%3EVS%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
-  <main class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="#dashboard" data-view-link="dashboard"><span class="brand-mark">a↔a</span><span>antifitna</span></a>
-      <nav class="main-nav" aria-label="Navigation principale">
-        <button class="nav-link active" data-view-link="dashboard">Dashboard</button>
-        <button class="nav-link" data-view-link="games">Jeux</button>
-        <button class="nav-link" data-view-link="history">Historique</button>
-      </nav>
-      <button class="button button-primary button-small" data-open-modal>+ <span>Ajouter une partie</span></button>
-    </header>
+  <header class="topbar">
+    <a class="brand" href="#affiche" aria-label="antifitna, retour à l'affiche">
+      <span class="brand-c">CÉD</span><span class="brand-vs">vs</span><span class="brand-i">ISS</span>
+      <span class="brand-name">antifitna</span>
+    </a>
+    <nav class="nav" aria-label="Navigation principale">
+      <a href="#affiche" data-nav="affiche">Affiche</a>
+      <a href="#jeux" data-nav="jeux">Jeux</a>
+      <a href="#defis" data-nav="defis">Défis</a>
+      <a href="#coop" data-nav="coop">Coop</a>
+      <a href="#historique" data-nav="historique">Historique</a>
+      <a href="#saisons" data-nav="saisons">Saisons</a>
+      <a href="#fil" data-nav="fil">Fil <span class="badge" id="feedBadge" hidden></span></a>
+    </nav>
+    <button class="btn btn-ink btn-add" type="button" data-action="add">+ Résultat</button>
+  </header>
 
-    <section class="hero" id="dashboard" data-view="dashboard">
-      <div><p class="eyebrow">CÉDRIC × ISSA · SAISON 01</p><h1>La rivalité,<br><em>en clair.</em></h1><p class="hero-text">Un tableau simple pour savoir qui gagne, sur quel jeu, et depuis combien de temps l’autre cherche une excuse.</p></div>
-      <div class="duel-card"><div class="duel-head"><span>DUEL ACTUEL</span><span id="matchCount">0 partie</span></div><div class="duel-row"><div class="person cedric"><span class="person-dot"></span><strong>Cédric</strong><span id="cedricWins">0 win</span></div><div class="versus">VS</div><div class="person issa"><span class="person-dot"></span><strong>Issa</strong><span id="issaWins">0 win</span></div></div><div class="duel-line"><span id="cedricBar"></span></div></div>
+  <div id="banner"></div>
+  <main id="view" class="view" tabindex="-1"></main>
+
+  <footer class="footer">
+    <span>antifitna · Cédric contre Issa</span>
+    <span id="syncStatus">Chargement…</span>
+  </footer>
+
+  <button class="fab" type="button" data-action="add" aria-label="Ajouter un résultat">+</button>
+
+  <div class="sheet-backdrop" id="sheet" hidden>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <button class="sheet-close" type="button" data-close aria-label="Fermer">×</button>
+      <div id="sheetBody"></div>
     </section>
+  </div>
 
-    <section class="stats-grid" data-view="dashboard"><article class="stat-card"><span>PARTIES</span><strong id="gamesStat">0</strong><small>au total</small></article><article class="stat-card"><span>ÉQUILIBRE</span><strong id="balanceStat">—</strong><small>Cédric · Issa</small></article><article class="stat-card"><span>MEILLEUR SCORE</span><strong id="highStat">—</strong><small id="highGame">aucune partie</small></article><article class="stat-card accent"><span>JEUX TESTÉS</span><strong id="gamesPlayedStat">0</strong><small>à vous de les ajouter</small></article></section>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
 
-    <section class="content-grid" data-view="dashboard">
-      <article class="panel chart-panel"><div class="panel-heading"><div><p class="section-kicker">TENDANCE</p><h2>Les dernières parties</h2></div><button class="text-button" data-view-link="history">Voir tout <span>→</span></button></div><div id="chartEmpty" class="empty-state">Ajoutez votre première partie pour voir apparaître la tendance.</div><div id="chart" class="chart" hidden></div></article>
-      <article class="panel"><div class="panel-heading"><div><p class="section-kicker">CLASSEMENT</p><h2>Qui mène ?</h2></div><span class="pill">ELO</span></div><div id="ranking" class="ranking"><div class="empty-state">Le classement apparaîtra ici.</div></div></article>
-      <article class="panel records-panel"><div class="panel-heading"><div><p class="section-kicker">RECORDS DE POINTS</p><h2>Les meilleurs scores</h2></div><button class="text-button" data-view-link="games">Par jeu <span>→</span></button></div><div id="records" class="records-list"><div class="empty-state">Les records apparaîtront après votre première partie.</div></div></article>
-    </section>
-
-    <section class="view-section" data-view="games" hidden><div class="page-heading"><div><p class="eyebrow">VOTRE COLLECTION</p><h2>Les jeux</h2><p>Chaque jeu apparaît automatiquement après votre première partie.</p></div><button class="button button-primary" data-open-modal>+ Ajouter une partie</button></div><div id="gamesGrid" class="games-grid"><div class="empty-state large">Aucun jeu pour le moment.<br><span>Ajoutez une partie pour commencer votre collection.</span></div></div></section>
-
-    <section class="view-section" data-view="history" hidden><div class="page-heading"><div><p class="eyebrow">LE JOURNAL DU DUEL</p><h2>Historique</h2><p>Toutes les parties enregistrées, dans l’ordre.</p></div><button class="button button-primary" data-open-modal>+ Ajouter une partie</button></div><div class="history-wrap"><div id="historyList"><div class="empty-state large">Aucune partie enregistrée.<br><span>Le premier match lancera officiellement la rivalité.</span></div></div></div></section>
-
-    <footer><span>antifitna / Cédric × Issa</span><span>Les scores restent dans ce navigateur.</span></footer>
-  </main>
-
-  <div class="modal-backdrop" id="modal" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" data-close-modal aria-label="Fermer">×</button><p class="section-kicker">NOUVELLE PARTIE</p><h2 id="modalTitle">On ajoute ça au palmarès ?</h2><form id="matchForm"><label>Jeu <input name="game" list="knownGames" placeholder="Ex. GeoGuessr" autocomplete="off" required></label><datalist id="knownGames"></datalist><p class="form-error" id="formError" role="alert" aria-live="assertive"></p><div class="score-inputs"><label>Points Cédric<input name="cedricScore" type="number" min="0" placeholder="0" required></label><label>Points Issa<input name="issaScore" type="number" min="0" placeholder="0" required></label></div><label>Date <input name="date" type="date" required></label><div class="modal-actions"><button type="button" class="button button-ghost" data-close-modal>Annuler</button><button class="button button-primary" type="submit">Enregistrer la partie</button></div></form></section></div>
-  <button class="bottom-fab" type="button" data-open-modal aria-label="Ajouter une partie">+</button>
-  <script src="app.js?v=2"></script>
+  <script src="config.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
