@@ -83,6 +83,7 @@ let items = [];
 let mode = 'local';
 let client = null;
 let remoteError = '';
+let legacyImported = 0;
 
 const readLocal = () => { try { const v = JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 const writeLocal = () => localStorage.setItem(LOCAL_KEY, JSON.stringify(items));
@@ -95,8 +96,39 @@ function loadScript(src) {
   });
 }
 
+/* Reprise des parties de l'ancienne version (clé antifitna-matches-v3) :
+   chaque jeu devient un duel au score, chaque partie un duel. */
+const LEGACY_KEY = 'antifitna-matches-v3';
+const LEGACY_DONE_KEY = 'antifitna-imported-v3';
+function importLegacy() {
+  if (localStorage.getItem(LEGACY_DONE_KEY)) return 0;
+  let old;
+  try { old = JSON.parse(localStorage.getItem(LEGACY_KEY) || '[]'); } catch { old = []; }
+  if (!Array.isArray(old) || !old.length) return 0;
+  const rows = readLocal();
+  const games = new Map(rows.filter(r => r.kind === 'game').map(r => [String(r.data.name).trim().toLowerCase(), r]));
+  const sorted = old.filter(m => m && m.game && /^\d{4}-\d{2}-\d{2}$/.test(m.date || '')).slice().sort((a, b) => a.date.localeCompare(b.date));
+  let n = 0;
+  sorted.forEach((m, idx) => {
+    const c = Number(m.cedricScore), i = Number(m.issaScore);
+    if (!Number.isFinite(c) || !Number.isFinite(i)) return;
+    const ts = new Date(Date.parse(`${m.date}T12:00:00Z`) + idx).toISOString();
+    const key = String(m.game).trim().toLowerCase();
+    if (!games.has(key)) {
+      const g = { id: uid(), kind: 'game', data: { name: String(m.game).trim(), url: '', type: 'duel', format: 'score', direction: 'high', unit: '' }, created_at: ts, updated_at: ts };
+      games.set(key, g); rows.push(g);
+    }
+    rows.push({ id: uid(), kind: 'match', data: { gameId: games.get(key).id, date: m.date, c, i, comment: '' }, created_at: ts, updated_at: ts });
+    n++;
+  });
+  localStorage.setItem(LOCAL_KEY, JSON.stringify(rows));
+  localStorage.setItem(LEGACY_DONE_KEY, new Date().toISOString());
+  return n;
+}
+
 const db = {
   async init() {
+    try { legacyImported = importLegacy(); } catch (e) { console.error('Import ancienne version impossible', e); }
     if (CFG.supabaseUrl && CFG.supabaseAnonKey) {
       try {
         await loadScript(SUPABASE_CDN);
@@ -1189,4 +1221,5 @@ setInterval(scheduleRender, 60000);
   if (!lastSeen()) localStorage.setItem(SEEN_KEY, new Date().toISOString());
   await db.init();
   render();
+  if (legacyImported) toast(`${plural(legacyImported, 'partie reprise', 'parties reprises')} de l’ancienne version`);
 })();
