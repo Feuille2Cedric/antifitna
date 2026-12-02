@@ -15,7 +15,7 @@ const PL = {
   I: { name: 'Issa', short: 'ISS', cls: 'i' }
 };
 const other = p => (p === 'C' ? 'I' : 'C');
-const ROUTES = ['affiche', 'jeux', 'defis', 'coop', 'historique', 'saisons', 'fil'];
+const ROUTES = ['affiche', 'records', 'jeux', 'defis', 'coop', 'historique', 'saisons', 'fil'];
 const SEASON_NAMES = ['Hiver', 'Printemps', 'Été', 'Automne'];
 const DAY = 86400000;
 
@@ -500,6 +500,7 @@ function seasonsList(M) {
 let M = null;
 let route = 'affiche';
 let histFilter = 'all';
+let recGame = null;
 let renderQueued = false;
 
 function scheduleRender() {
@@ -520,7 +521,7 @@ function render() {
   badge.textContent = unseen > 99 ? '99+' : unseen;
 
   $$('[data-nav]').forEach(a => { if (a.dataset.nav === route) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  const views = { affiche: viewAffiche, jeux: viewJeux, defis: viewDefis, coop: viewCoop, historique: viewHistorique, saisons: viewSaisons, fil: viewFil };
+  const views = { affiche: viewAffiche, records: viewRecords, jeux: viewJeux, defis: viewDefis, coop: viewCoop, historique: viewHistorique, saisons: viewSaisons, fil: viewFil };
   $('#view').innerHTML = views[route](M, feed, seen);
   renderBanner();
   renderStatus();
@@ -682,11 +683,102 @@ function viewAffiche(M, feed, seen) {
   </div>
 
   <div class="grid grid-2" style="margin-top:16px">
-    <section class="box"><div class="box-head"><h3>Records</h3><a class="link-btn" href="#jeux">Par jeu</a></div>
+    <section class="box"><div class="box-head"><h3>Records</h3><a class="link-btn" href="#records">Stats et évolution</a></div>
       ${recRows.length ? `<div class="rows">${recRows.map(({ g, r }) => `<div class="row"><div><div class="row-title">${esc(g.name)} ${typeTag(g)}</div><div class="row-meta">${pName(r.best.who)} · ${esc(dShort(r.best.date))}</div></div><div class="row-value">${fmtVal(r.best.v, g)}</div></div>`).join('')}</div>` : '<div class="empty small"><p>Les records apparaissent dès qu’un score est saisi.</p></div>'}
     </section>
     <section class="box"><div class="box-head"><h3>Fil d’activité</h3><a class="link-btn" href="#fil">Tout voir</a></div>${feedItems(feed.slice(0, 5), seen)}</section>
   </div>`;
+}
+
+/* ---------- Vue : Records ---------- */
+const WHO_COLOR = { C: 'var(--red)', I: 'var(--blue)', duo: 'var(--green)' };
+const WHO_NAME = { C: 'Cédric', I: 'Issa', duo: 'Le duo' };
+
+/* Graphique d'évolution : un point par score, une ligne par joueur,
+   la ligne pointillée suit le record. « Mieux » est toujours en haut. */
+function evoChart(vals, g, big = false) {
+  if (vals.length < 2) return `<div class="empty small"><p>Il faut au moins deux scores pour tracer l’évolution.</p></div>`;
+  const w = 640, h = big ? 280 : 150, padL = big ? 64 : 8, padR = 12, padT = 14, padB = big ? 26 : 8;
+  const vs = vals.map(x => x.v);
+  let min = Math.min(...vs), max = Math.max(...vs);
+  if (min === max) { min -= 1; max += 1; }
+  const span = max - min, lo = min - span * 0.08, hi = max + span * 0.08;
+  const up = g.direction === 'high';
+  // Les deux scores d'un même duel partagent la même abscisse.
+  const slotOf = new Map();
+  vals.forEach(x => { const k = `${x.date}|${x.created_at}`; if (!slotOf.has(k)) slotOf.set(k, slotOf.size); });
+  const slots = Math.max(slotOf.size - 1, 1);
+  const X = i => padL + slotOf.get(`${vals[i].date}|${vals[i].created_at}`) / slots * (w - padL - padR);
+  const Y = v => { const t = (v - lo) / (hi - lo); return padT + (up ? 1 - t : t) * (h - padT - padB); };
+  const who = [...new Set(vals.map(x => x.who))];
+  let best = null;
+  const step = vals.map((x, i) => { if (best == null || better(g.direction, x.v, best)) best = x.v; return `${X(i).toFixed(1)},${Y(best).toFixed(1)}`; }).join(' ');
+  const series = who.map(p => {
+    const pts = vals.map((x, i) => (x.who === p ? [X(i), Y(x.v), x] : null)).filter(Boolean);
+    return `${pts.length > 1 ? `<polyline class="line" style="stroke:${WHO_COLOR[p]}" points="${pts.map(q => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' ')}"/>` : ''}
+      ${pts.map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${big ? 5 : 3.5}" style="fill:${WHO_COLOR[p]}"><title>${esc(WHO_NAME[p])} · ${esc(dShort(q[2].date))} · ${esc(fmtVal(q[2].v, g).replace(/<[^>]+>/g, ''))}</title></circle>`).join('')}`;
+  }).join('');
+  const ticks = big ? [lo + (hi - lo) * 0.1, (lo + hi) / 2, hi - (hi - lo) * 0.1] : [];
+  const tickLabel = v => (g.direction === 'time' ? fmtTime(v) : nf.format(Math.round(v)));
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Évolution des scores sur ${esc(g.name)}">
+    ${ticks.map(t => `<line class="grid-line" x1="${padL}" x2="${w - padR}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${padL - 6}" y="${Y(t) + 3}" text-anchor="end">${esc(tickLabel(t))}</text>`).join('')}
+    <polyline class="record-step" points="${step}"/>
+    ${series}
+    ${big ? `<text x="${padL}" y="${h - 6}">${esc(dShort(vals[0].date))}</text><text x="${w - padR}" y="${h - 6}" text-anchor="end">${esc(dShort(vals[vals.length - 1].date))}</text>` : ''}
+  </svg>
+  <div class="legend">${who.map(p => `<span><i style="background:${WHO_COLOR[p]}"></i>${WHO_NAME[p]}</span>`).join('')}<span><i class="dash"></i>Record</span>${big ? `<span>↑ ${g.direction === 'high' ? 'plus haut' : g.direction === 'time' ? 'plus rapide' : 'plus bas'} = mieux</span>` : ''}</div>`;
+}
+
+function personalBests(vals, g) {
+  const pb = {};
+  vals.forEach(x => { if (!pb[x.who] || better(g.direction, x.v, pb[x.who].v)) pb[x.who] = x; });
+  return pb;
+}
+
+function viewRecords(M) {
+  const head = `<div class="page-head"><div><p class="kicker">Le tableau d’honneur</p><h1>Les records</h1><p class="lead">Vos meilleurs scores sur chaque jeu, et comment ils ont évolué.</p></div><button class="btn btn-red" data-action="add">+ Résultat</button></div>`;
+  const list = M.games.map(g => ({ g, vals: gameValues(M, g), rec: M.records.get(g.id) })).filter(x => x.vals.length);
+  if (!list.length) return head + '<div class="empty"><h3>Aucun record</h3><p>Les records apparaissent dès qu’un score est saisi : duel au score, session coop ou défi solo.</p><button class="btn btn-ink" data-action="add">+ Résultat</button></div>';
+  if (!recGame || !list.some(x => x.g.id === recGame)) recGame = list.slice().sort((a, b) => b.vals[b.vals.length - 1].created_at.localeCompare(a.vals[a.vals.length - 1].created_at))[0].g.id;
+  const sel = list.find(x => x.g.id === recGame);
+  const { g, vals, rec } = sel;
+  const pb = personalBests(vals, g);
+  const held = { C: 0, I: 0 };
+  list.forEach(x => { if (x.rec.best && x.rec.best.who !== 'duo') held[x.rec.best.who]++; });
+  const first = vals[0];
+  const gain = rec.best && first ? Math.abs(rec.best.v - first.v) : 0;
+  const pbBox = p => (pb[p] ? `<div><div class="label">Perso · ${WHO_NAME[p]}</div><div class="value" style="color:${WHO_COLOR[p]}">${fmtVal(pb[p].v, g)}</div><div class="sub">${esc(dShort(pb[p].date))}</div></div>` : '');
+  const history = [];
+  vals.forEach(x => { if (!history.length || better(g.direction, x.v, history[history.length - 1].v)) history.push(x); });
+  history.reverse();
+  return head + `
+  <div class="strip" style="border-top:var(--rule)">
+    <div><div class="label">Records détenus</div><div class="value"><span class="c">${held.C}</span> / <span class="i">${held.I}</span></div><div class="sub">Cédric / Issa</div></div>
+    <div><div class="label">Jeux avec un record</div><div class="value">${list.length}</div><div class="sub">${plural(list.reduce((n, x) => n + x.vals.length, 0), 'score enregistré', 'scores enregistrés')}</div></div>
+    <div><div class="label">Records battus</div><div class="value">${list.reduce((n, x) => n + x.rec.broken.length, 0)}</div><div class="sub">tous jeux confondus</div></div>
+  </div>
+  <div class="chips" style="margin-top:20px">${list.map(x => `<button class="chip" data-rec="${x.g.id}" aria-pressed="${x.g.id === recGame}">${esc(x.g.name)}</button>`).join('')}</div>
+  <section class="box rec-detail">
+    <div class="box-head"><h3 style="font-size:40px">${esc(g.name)}</h3><span>${typeTag(g)} <span class="tag">${esc(dirLabel(g))}</span></span></div>
+    <div class="rec-top">
+      <div><div class="label">Record</div><div class="rec-big" style="color:${WHO_COLOR[rec.best.who]}">${fmtVal(rec.best.v, g)}</div><div class="sub">${pName(rec.best.who)} · ${esc(dLabel(rec.best.date))}</div></div>
+      ${pbBox('C')}${pbBox('I')}
+      <div><div class="label">Progression</div><div class="value">${g.direction === 'time' ? fmtTime(gain) : nf.format(gain)}</div><div class="sub">depuis le premier score · ${plural(rec.broken.length, 'record battu', 'records battus')}</div></div>
+    </div>
+    ${evoChart(vals, g, true)}
+    <div class="box-head" style="margin-top:18px"><h3 style="font-size:24px">Historique du record</h3></div>
+    <div class="rows">${history.map((x, i) => `<div class="row"><div><div class="row-title">${pName(x.who)}${i === 0 ? ' <span class="tag tag-fill">actuel</span>' : ''}</div><div class="row-meta">${esc(dLabel(x.date))}</div></div><div class="row-value" style="color:${WHO_COLOR[x.who]}">${fmtVal(x.v, g)}</div></div>`).join('')}</div>
+  </section>
+  <div class="section-title"><h2>Tous les jeux</h2><span class="tag">${list.length}</span></div>
+  <div class="grid grid-3">${list.map(x => {
+    const p = personalBests(x.vals, x.g);
+    return `<button class="box rec-card${x.g.id === recGame ? ' is-on' : ''}" data-rec="${x.g.id}" type="button">
+      <div class="box-head"><h3>${esc(x.g.name)}</h3>${typeTag(x.g)}</div>
+      <div class="gc-record" style="border-top:0;padding-top:0"><div><div class="label">Record · ${WHO_NAME[x.rec.best.who]}</div><div class="big" style="color:${WHO_COLOR[x.rec.best.who]}">${fmtVal(x.rec.best.v, x.g)}</div></div>
+      ${x.g.type !== 'coop' ? `<div style="text-align:right"><div class="label">Perso</div><div class="row-meta"><span class="c">${p.C ? fmtVal(p.C.v, x.g) : '—'}</span> · <span class="i">${p.I ? fmtVal(p.I.v, x.g) : '—'}</span></div></div>` : ''}</div>
+      ${evoChart(x.vals, x.g, false)}
+    </button>`;
+  }).join('')}</div>`;
 }
 
 /* ---------- Vue : Jeux ---------- */
@@ -1164,6 +1256,12 @@ document.addEventListener('click', e => {
   if (close || e.target.id === 'sheet') { closeSheet(); return; }
   const f = e.target.closest('[data-filter]');
   if (f) { histFilter = f.dataset.filter; render(); return; }
+  const rc = e.target.closest('[data-rec]');
+  if (rc) {
+    recGame = rc.dataset.rec; render();
+    const d = $('.rec-detail'); if (d && rc.classList.contains('rec-card')) d.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+    return;
+  }
   const el = e.target.closest('[data-action]');
   if (!el) return;
   const a = el.dataset.action, id = el.dataset.id;

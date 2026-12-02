@@ -170,7 +170,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .chart .line { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .chart text { font-family: var(--f-mono); font-size: 10px; fill: var(--ink-2); }
 .legend { display: flex; gap: 14px; font-family: var(--f-mono); font-size: 12px; margin-top: 6px; }
+.legend { flex-wrap: wrap; }
 .legend i { display: inline-block; width: 14px; height: 4px; vertical-align: middle; margin-right: 6px; }
+.legend i.dash { height: 0; border-top: 2px dashed var(--ink); }
+.chart .record-step { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: .7; }
+.chart circle { stroke: var(--paper); stroke-width: 1.5; }
+
+/* ---------- Records ---------- */
+.rec-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px 20px; border-bottom: var(--rule-thin); padding-bottom: 14px; margin-bottom: 14px; }
+.rec-top .label { font-family: var(--f-mono); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-2); }
+.rec-top .value { font-family: var(--f-display); font-size: 36px; line-height: 1.05; }
+.rec-top .sub { font-size: 13px; color: var(--ink-2); }
+.rec-big { font-family: var(--f-display); font-size: clamp(52px, 8vw, 84px); line-height: .95; }
+.rec-card { text-align: left; cursor: pointer; font: inherit; color: inherit; display: flex; flex-direction: column; gap: 8px; }
+.rec-card:hover { background: var(--paper-2); }
+.rec-card.is-on { outline: 3px solid var(--ink); outline-offset: 3px; }
+.rec-card h3 { font-size: 28px; }
 
 /* ---------- Lists ---------- */
 .rows { display: flex; flex-direction: column; }
